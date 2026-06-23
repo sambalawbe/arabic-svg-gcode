@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Convert Arabic calligraphy text to SVG paths and GCode for pen plotters, laser cutters, and CNC machines.">
+  <title>Arabic → GCode | Calligraphy Machine Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ══════════════════ HEADER ══════════════════ -->
+  <header class="app-header">
+    <div class="logo-group">
+      <div class="logo-arabic" aria-hidden="true">خطّاط</div>
+      <div class="logo-divider"></div>
+      <div class="logo-text">
+        <span class="logo-title">Arabic → GCode</span>
+        <span class="logo-sub">Calligraphy Machine Tool</span>
+      </div>
+    </div>
+    <div class="header-center">
+      <div class="font-status" id="font-status">
+        <div class="status-dot" id="status-dot"></div>
+        <span id="status-label">Loading font…</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="btn-dl-svg" class="btn btn-ghost" disabled aria-label="Download SVG">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        SVG
+      </button>
+      <button id="btn-dl-gcode" class="btn btn-primary" disabled aria-label="Download GCode">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        GCode
+      </button>
+    </div>
+  </header>
+
+  <!-- ══════════════════ WORKSPACE ══════════════════ -->
+  <main class="workspace">
+
+    <!-- ─── LEFT PANEL: Text & Font ─── -->
+    <aside class="panel panel-left" aria-label="Text and font settings">
+
+      <div class="panel-section">
+        <div class="section-label">Arabic Text</div>
+        <textarea
+          id="arabic-text"
+          dir="rtl"
+          lang="ar"
+          spellcheck="false"
+          autocorrect="off"
+          placeholder="اكتب هنا…"
+          aria-label="Arabic text input"
+        >بسم الله الرحمن الرحيم</textarea>
+
+        <div class="quick-phrases">
+          <div class="quick-label">Quick phrases</div>
+          <div class="phrase-grid">
+            <button class="phrase-btn" data-text="بسم الله" aria-label="بسم الله">بسم الله</button>
+            <button class="phrase-btn" data-text="الله أكبر" aria-label="الله أكبر">الله أكبر</button>
+            <button class="phrase-btn" data-text="سلام" aria-label="سلام">سلام</button>
+            <button class="phrase-btn" data-text="محبة" aria-label="محبة">محبة</button>
+            <button class="phrase-btn" data-text="نور" aria-label="نور">نور</button>
+            <button class="phrase-btn" data-text="صبر" aria-label="صبر">صبر</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label">Font & Style</div>
+
+        <div class="form-group">
+          <label for="font-select">Font</label>
+          <select id="font-select">
+            <option value="amiri">Amiri — Traditional Naskh</option>
+            <option value="custom">📂 Upload .ttf / .otf…</option>
+          </select>
+          <input type="file" id="font-file" accept=".ttf,.otf" style="display:none" aria-label="Upload custom font">
+        </div>
+
+        <div class="form-group">
+          <label for="font-size">Size <em id="size-val">120</em> px</label>
+          <input type="range" id="font-size" class="slider" min="40" max="500" value="120" step="5">
+        </div>
+
+        <div class="form-group">
+          <label for="letter-spacing">Letter spacing <em id="spacing-val">0</em></label>
+          <input type="range" id="letter-spacing" class="slider" min="-100" max="300" value="0" step="5">
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label">Output Canvas</div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="out-width">Width (mm)</label>
+            <input type="number" id="out-width" class="num-input" value="200" min="10" max="2000">
+          </div>
+          <div class="form-group">
+            <label for="out-height">Height (mm)</label>
+            <input type="number" id="out-height" class="num-input" value="100" min="10" max="2000">
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="center-canvas" class="toggle-check" checked>
+          <span class="toggle-switch"></span>
+          <span class="toggle-text">Center on canvas</span>
+        </label>
+        <label class="toggle-row">
+          <input type="checkbox" id="flip-y" class="toggle-check" checked>
+          <span class="toggle-switch"></span>
+          <span class="toggle-text">Flip Y-axis (CNC/plotter mode)</span>
+        </label>
+      </div>
+
+    </aside>
+
+    <!-- ─── CENTER PANEL: SVG Preview ─── -->
+    <section class="panel panel-center" aria-label="SVG preview">
+      <div class="panel-toolbar">
+        <h2 class="toolbar-title">Preview</h2>
+        <div class="toolbar-controls">
+          <label class="check-label">
+            <input type="checkbox" id="show-canvas-rect" checked>
+            <span>Canvas</span>
+          </label>
+          <label class="check-label">
+            <input type="checkbox" id="show-nodes">
+            <span>Nodes</span>
+          </label>
+          <div class="zoom-group">
+            <button class="zoom-btn" id="zoom-out" aria-label="Zoom out">−</button>
+            <span class="zoom-level" id="zoom-level">100%</span>
+            <button class="zoom-btn" id="zoom-in" aria-label="Zoom in">+</button>
+            <button class="zoom-btn zoom-fit" id="zoom-fit" aria-label="Fit to view">⊞</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-container" id="preview-container">
+        <!-- Empty state -->
+        <div class="preview-empty" id="preview-empty">
+          <div class="preview-glyph" aria-hidden="true">خط</div>
+          <p class="preview-empty-text">Loading Amiri font…</p>
+          <div class="loading-track"><div class="loading-bar" id="loading-bar"></div></div>
+        </div>
+
+        <!-- SVG canvas -->
+        <svg id="svg-canvas" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-label="SVG path preview">
+          <defs>
+            <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <circle cx="10" cy="10" r="0.8" fill="rgba(255,255,255,0.07)"/>
+            </pattern>
+            <filter id="glow">
+              <feGaussianBlur stdDeviation="2" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect id="grid-bg" width="100%" height="100%" fill="url(#dot-grid)"/>
+          <g id="canvas-rect-group"></g>
+          <g id="path-group"></g>
+          <g id="nodes-group"></g>
+        </svg>
+      </div>
+
+      <div class="preview-footer" id="preview-footer">
+        <span id="pf-size">—</span>
+        <span id="pf-paths">—</span>
+        <span id="pf-zoom">—</span>
+      </div>
+    </section>
+
+    <!-- ─── RIGHT PANEL: Machine & GCode ─── -->
+    <aside class="panel panel-right" aria-label="Machine settings and GCode output">
+
+      <div class="panel-section">
+        <div class="section-label">Machine Mode</div>
+        <div class="mode-switcher" role="group" aria-label="Machine mode">
+          <button class="mode-btn active" data-mode="plotter" id="mode-plotter">
+            <span class="mode-icon">🖊</span> Plotter
+          </button>
+          <button class="mode-btn" data-mode="laser" id="mode-laser">
+            <span class="mode-icon">⚡</span> Laser
+          </button>
+        </div>
+      </div>
+
+      <!-- Plotter Settings -->
+      <div class="panel-section machine-settings" id="plotter-settings">
+        <div class="section-label">Plotter Settings</div>
+        <div class="form-group">
+          <label for="feed-rate">Feed rate <em id="feed-val">1000</em> mm/min</label>
+          <input type="range" id="feed-rate" class="slider" min="100" max="5000" value="1000" step="50">
+        </div>
+        <div class="form-group">
+          <label for="pen-up-z">Pen up Z <em id="penup-val">5.0</em> mm</label>
+          <input type="range" id="pen-up-z" class="slider" min="0.5" max="20" value="5" step="0.5">
+        </div>
+        <div class="form-group">
+          <label for="pen-down-z">Pen down Z <em id="pendown-val">0.0</em> mm</label>
+          <input type="range" id="pen-down-z" class="slider" min="-5" max="5" value="0" step="0.1">
+        </div>
+      </div>
+
+      <!-- Laser Settings -->
+      <div class="panel-section machine-settings" id="laser-settings" style="display:none">
+        <div class="section-label">Laser Settings</div>
+        <div class="form-group">
+          <label for="laser-feed">Burn feed <em id="laser-feed-val">800</em> mm/min</label>
+          <input type="range" id="laser-feed" class="slider" min="50" max="3000" value="800" step="50">
+        </div>
+        <div class="form-group">
+          <label for="rapid-feed">Rapid feed <em id="rapid-val">3000</em> mm/min</label>
+          <input type="range" id="rapid-feed" class="slider" min="1000" max="10000" value="3000" step="100">
+        </div>
+        <div class="form-group">
+          <label for="laser-power">Power <em id="power-val">500</em> / 1000</label>
+          <input type="range" id="laser-power" class="slider" min="1" max="1000" value="500" step="10">
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label">Quality</div>
+        <div class="form-group">
+          <label for="curve-tol">Curve tolerance <em id="tol-val">0.10</em> mm</label>
+          <input type="range" id="curve-tol" class="slider" min="0.01" max="2" value="0.1" step="0.01">
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label">Statistics</div>
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-item">
+            <span class="stat-val" id="stat-lines">—</span>
+            <span class="stat-lbl">GCode Lines</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-val" id="stat-cuts">—</span>
+            <span class="stat-lbl">Cut Moves</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-val" id="stat-dist">—</span>
+            <span class="stat-lbl">Distance (mm)</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-val" id="stat-time">—</span>
+            <span class="stat-lbl">Est. Time</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section gcode-section">
+        <div class="section-label gcode-label">
+          GCode Output
+          <button class="copy-btn" id="btn-copy" aria-label="Copy GCode to clipboard">⎘ Copy</button>
+        </div>
+        <div class="gcode-viewer" id="gcode-viewer" aria-live="polite" aria-label="GCode output">
+          <div class="gcode-placeholder">Enter Arabic text to generate GCode.</div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- Status bar -->
+  <div class="status-bar" role="status" aria-live="polite">
+    <span id="status-msg">Initializing…</span>
+    <span id="status-right" class="status-right"></span>
+  </div>
+
+  <!-- Scripts (opentype.js first, then app modules) -->
+  <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+  <script src="svg-utils.js"></script>
+  <script src="gcode-generator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
